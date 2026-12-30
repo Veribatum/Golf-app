@@ -1,0 +1,10 @@
+// Dependency-free domain and render smoke test. Run: node test.cjs
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const nodes=new Map(),store=new Map();const context=vm.createContext({console,Date,Math,JSON,Number,Array,Map,Set,Promise,setTimeout:()=>0,clearTimeout:()=>{},requestAnimationFrame:()=>{},navigator:{onLine:true},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},document:{querySelector:s=>{if(!nodes.has(s))nodes.set(s,{innerHTML:'',textContent:'',style:{}});return nodes.get(s)},querySelectorAll:()=>[]},window:{addEventListener:()=>{},scrollTo:()=>{}},confirm:()=>true});
+const code=fs.readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0];vm.runInContext(code,context);const run=s=>vm.runInContext(s,context);
+assert.match(nodes.get('#app').innerHTML,/Ready to tee off/);
+run("let testCourse=blankCourse();testCourse.name='Test Course';testCourse.tee='Blue';testCourse.rating=72;testCourse.slope=113;testCourse.holes.forEach(h=>{h.par=4;h.yards=400});state.courses.push(testCourse);startRound(testCourse.id);setScore('strokes',4);nextHole();manualScore('strokes','5');nextHole();");
+assert.equal(run('state.active.hole'),2);assert.equal(run('roundTotal(state.active)'),9);assert.equal(run('roundToPar(state.active)'),1);assert.match(nodes.get('#app').innerHTML,/HOLE 3 OF 18/);
+run('state.active.scores.forEach(s=>s.strokes=5);finishRound()');assert.equal(run('state.rounds.length'),1);assert.equal(run('roundTotal(state.rounds[0])'),90);assert.equal(run('differential(state.rounds[0])'),18);assert.equal(run('handicap([state.rounds[0],state.rounds[0],state.rounds[0]]).value'),16);assert.equal(run('handicap(state.rounds).value'),null);
+assert.equal(run("parseOSMHoles([{tags:{ref:'1',par:'4'},geometry:[{lat:30,lon:-85},{lat:30.001,lon:-85}]}],9)[0].par"),4);assert.equal(run('parseOSMHoles([],9)[0].par'),null);assert.equal(run('parseOSMHoles([],9).length'),9);assert.ok(store.get('fairway-golf-v1'));
+console.log('PASS: home render, course creation, hole scoring, round save, persistence, gross totals, differential, handicap table, and missing mapped data.');
